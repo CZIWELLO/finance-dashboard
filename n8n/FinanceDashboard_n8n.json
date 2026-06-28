@@ -1,0 +1,241 @@
+{
+  "name": "Finance Dashboard — Revolut CSV Import",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "finance-transaction",
+        "options": {}
+      },
+      "id": "3c4b340d-3e1b-41a6-be72-68951b59af74",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        -128
+      ],
+      "webhookId": "a1b2c3d4-0002-0002-0002-a1b2c3d40002"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Webhook node wraps the request body under `.body`;\n// fall back to the root if already unwrapped.\nconst raw = $input.first().json.body ?? $input.first().json;\n\n// Amount — handle numbers and currency strings like \"$12.50\"\nconst rawAmount = raw.amount ?? raw.Amount ?? raw.value ?? raw.total ?? 0;\nconst amount = Math.abs(parseFloat(String(rawAmount).replace(/[^0-9.-]/g, '')) || 0);\n\n// Date — default to today\nconst rawDate = raw.date ?? raw.Date ?? raw.transaction_date ?? raw.transactionDate;\nlet txDate;\nif (rawDate) {\n  txDate = String(rawDate).includes('T') ? String(rawDate).split('T')[0] : String(rawDate);\n} else {\n  txDate = new Date().toISOString().split('T')[0];\n}\n\n// Description\nconst description = String(\n  raw.description ?? raw.Description ?? raw.memo ?? raw.Memo ?? raw.name ?? raw.Name ?? ''\n).trim();\n\n// Type\nconst rawType = String(raw.type ?? raw.Type ?? raw.transaction_type ?? '').toLowerCase();\nconst type = (rawType === 'income' || rawType === 'credit') ? 'income' : 'expense';\n\n// Category — keyword match, plain for-loops to keep the linter happy\nconst RULES = [\n  ['Food',      ['restaurant','cafe','coffee','food','pizza','uber eats','doordash','deliveroo','grocery','supermarket','lunch','dinner','breakfast','bakery','bar','pub','sushi','burger']],\n  ['Transport', ['uber','lyft','taxi','bus','metro','subway','train','fuel','petrol','gas station','parking','toll','airline','flight','bolt','scooter']],\n  ['Shopping',  ['amazon','ebay','etsy','shop','store','mall','clothing','shoes','electronics','apple','ikea','zara','h&m']],\n  ['Bills',     ['electric','water','internet','broadband','phone','mobile','insurance','rent','mortgage','subscription','netflix','spotify','hulu','disney','utility','council tax']],\n  ['Salary',    ['salary','payroll','wage','paycheck','direct deposit','freelance','invoice','payment received','transfer in']],\n];\n\nfunction categorize(desc) {\n  const text = desc.toLowerCase();\n  for (let i = 0; i < RULES.length; i++) {\n    const keywords = RULES[i][1];\n    for (let j = 0; j < keywords.length; j++) {\n      if (text.indexOf(keywords[j]) !== -1) return RULES[i][0];\n    }\n  }\n  return 'Other';\n}\n\nconst category = raw.category ?? raw.Category ?? categorize(description);\n\nreturn [{ json: { date: txDate, amount, category, description, type } }];\n"
+      },
+      "id": "fbf2f753-bcff-4537-9b38-e8f8335a18fc",
+      "name": "Parse & Categorize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/webhook/n8n",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "326a775b-265a-4447-9d75-628bdac373a2",
+      "name": "POST to FastAPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        480,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const categories = {\n  amazon: 'Shopping',\n  tesco: 'Food',\n  lidl: 'Food',\n  biedronka: 'Food',\n  uber: 'Transport',\n  bolt: 'Transport',\n  spotify: 'Entertainment',\n  netflix: 'Entertainment',\n  salary: 'Salary',\n  youtube: 'Entertainment',\n};\n\nfunction categorize(description) {\n  const lower = description.toLowerCase();\n  for (const [keyword, category] of Object.entries(categories)) {\n    if (lower.includes(keyword)) return category;\n  }\n  return 'Other';\n}\n\nreturn $input.all()\n  .filter(item => {\n    const amount = parseFloat(item.json['Amount']);\n    const date = item.json['Date'];\n    return !isNaN(amount) && date; // skips malformed rows\n  })\n  .map(item => ({\n    json: {\n      date: item.json['Date'].split(' ')[0],\n      amount: Math.abs(parseFloat(item.json['Amount'])),\n      category: categorize(item.json['Description']),\n      description: item.json['Description'],\n      type: parseFloat(item.json['Amount']) < 0 ? 'expense' : 'income',\n    }\n  }));"
+      },
+      "id": "87463f21-b11f-4f96-8c36-1fb859226a3e",
+      "name": "Parse Revolut CSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/transactions",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "9afbad73-529f-4341-90b7-4e1cd634e919",
+      "name": "POST to FastAPI1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        480,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1FabeKH6GG1yWEDrAcn5JkVIYoduB46jw",
+          "mode": "list",
+          "cachedResultName": "Revolut",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1FabeKH6GG1yWEDrAcn5JkVIYoduB46jw"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        96
+      ],
+      "id": "f6d02304-35ab-4d41-81f3-0721a339cb73",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "uwLVcuFQhBgbg13N",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        96
+      ],
+      "id": "667ed3f7-dd51-420d-bc54-74714403dc2c",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "uwLVcuFQhBgbg13N",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        96
+      ],
+      "id": "6147fe82-5a1c-49f0-8c98-43361d15ff1e",
+      "name": "Extract from File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse & Categorize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Categorize": {
+      "main": [
+        [
+          {
+            "node": "POST to FastAPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Revolut CSV": {
+      "main": [
+        [
+          {
+            "node": "POST to FastAPI1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Parse Revolut CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "95f6ca29-e84d-4801-8944-f5b92028645e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "87e4fef384cdbcd273c9efe7c983b17e08d9a9d7b91a2442fb7e78b2723a5c86"
+  },
+  "nodeGroups": [],
+  "id": "vzUcFO4MJDBgsSYm",
+  "tags": []
+}

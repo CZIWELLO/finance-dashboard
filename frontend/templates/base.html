@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0e0e0e;
+      --surface: #161616;
+      --border:  #2a2a2a;
+      --text:    #d4d4d4;
+      --muted:   #888;
+      --dim:     #555;
+      --income:  #5fa87e;
+      --expense: #b05c5c;
+      --accent:  #c8b89a;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* ── header / nav ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+    }
+    .logo {
+      font-size: 13px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    nav { display: flex; gap: 1.5rem; }
+    nav a {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: .04em;
+      transition: color .15s;
+    }
+    nav a:hover  { color: var(--text); }
+    nav a.active { color: var(--text); }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2.5rem 2rem;
+    }
+
+    /* ── flash messages ── */
+    .flash {
+      padding: .6rem 1rem;
+      margin-bottom: 1.5rem;
+      border-left: 3px solid var(--dim);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .flash.success { border-color: var(--income);  color: var(--income); }
+    .flash.danger  { border-color: var(--expense); color: var(--expense); }
+
+    /* ── stats ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      margin-bottom: 2.5rem;
+    }
+    .stat { background: var(--bg); padding: 1.4rem 1.6rem; }
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .4rem;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 300;
+      letter-spacing: -.02em;
+    }
+    .stat-value.positive { color: var(--income); }
+    .stat-value.negative { color: var(--expense); }
+
+    /* ── table section header ── */
+    .table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: .8rem;
+    }
+    .section-label {
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .add-btn {
+      font-size: 12px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: .3rem .8rem;
+      transition: color .15s, border-color .15s;
+    }
+    .add-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ── filter bar (history) ── */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .filter-buttons { display: flex; gap: 4px; }
+    .filter-btn {
+      font-size: 11px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: none;
+      border: 1px solid var(--border);
+      padding: .3rem .8rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: color .15s, border-color .15s;
+    }
+    .filter-btn:hover  { color: var(--text);   border-color: var(--muted); }
+    .filter-btn.active { color: var(--accent); border-color: var(--accent); }
+
+    .search-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .3rem .75rem;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      width: 210px;
+      transition: border-color .15s;
+    }
+    .search-input:focus { border-color: var(--muted); }
+    .search-input::placeholder { color: var(--dim); }
+
+    /* ── table ── */
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 400;
+      padding: .5rem .75rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface); }
+    td {
+      padding: .65rem .75rem;
+      color: var(--text);
+      font-size: 13px;
+    }
+    td.muted   { color: var(--muted); }
+    td.amount  { font-variant-numeric: tabular-nums; }
+    td.amount.income  { color: var(--income); }
+    td.amount.expense { color: var(--expense); }
+
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 2px;
+    }
+    .tag.income  { background: #1a2e22; color: var(--income); }
+    .tag.expense { background: #2e1a1a; color: var(--expense); }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--dim);
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 4px;
+      transition: color .15s;
+    }
+    .del-btn:hover { color: var(--expense); }
+
+    .empty-row td {
+      color: var(--muted);
+      text-align: center;
+      padding: 2.5rem;
+    }
+
+    /* ── upload result ── */
+    .upload-msg {
+      padding: .65rem 1rem;
+      margin-bottom: 1.5rem;
+      border-left: 3px solid;
+      font-size: 13px;
+    }
+    .upload-msg.ok  { border-color: var(--income);  color: var(--income); }
+    .upload-msg.err { border-color: var(--expense); color: var(--expense); }
+
+    /* ── shared form ── */
+    .form-wrap { max-width: 420px; }
+    .form-title {
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2rem;
+    }
+    .field { margin-bottom: 1.4rem; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .4rem;
+    }
+    .field input,
+    .field select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .55rem .75rem;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      border-radius: 0;
+      appearance: none;
+      transition: border-color .15s;
+    }
+    .field input:focus,
+    .field select:focus  { border-color: var(--muted); }
+    .field input::placeholder { color: var(--dim); }
+
+    .submit-btn {
+      margin-top: .5rem;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .6rem;
+      font-size: 13px;
+      letter-spacing: .06em;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+    }
+    .submit-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .back-link {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      transition: color .15s;
+    }
+    .back-link:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="logo" href="/">Finance</a>
+    <nav>
+      <a href="/"        class="{{ 'active' if request.endpoint == 'index' }}">Home</a>
+      <a href="/history" class="{{ 'active' if request.endpoint == 'history' }}">History</a>
+      <a href="/upload"  class="{{ 'active' if request.endpoint == 'upload_csv' }}">Upload CSV</a>
+    </nav>
+  </header>
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash {{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

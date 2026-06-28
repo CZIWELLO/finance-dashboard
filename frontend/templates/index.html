@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat-label">Income</div>
+    <div class="stat-value positive">${{ "%.2f"|format(summary.total_income) }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Expenses</div>
+    <div class="stat-value negative">${{ "%.2f"|format(summary.total_expenses) }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Balance</div>
+    <div class="stat-value {% if summary.balance >= 0 %}positive{% else %}negative{% endif %}">
+      ${{ "%.2f"|format(summary.balance) }}
+    </div>
+  </div>
+</div>
+
+<div class="table-header">
+  <span class="section-label">Recent transactions</span>
+  <a class="add-btn" href="/add">+ New</a>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Description</th>
+      <th>Category</th>
+      <th>Amount</th>
+      <th>Type</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for tx in transactions %}
+    <tr>
+      <td class="muted">{{ tx.date }}</td>
+      <td>{{ tx.description or "—" }}</td>
+      <td class="muted">{{ tx.category }}</td>
+      <td class="amount {{ tx.type }}">${{ "%.2f"|format(tx.amount) }}</td>
+      <td><span class="tag {{ tx.type }}">{{ tx.type }}</span></td>
+      <td>
+        <form method="post" action="/delete/{{ tx.id }}" onsubmit="return confirm('Delete this transaction?')">
+          <button class="del-btn" title="Delete">×</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr class="empty-row"><td colspan="6">No transactions yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if summary.transaction_count > 5 %}
+<p style="margin-top:1rem;font-size:12px;color:var(--muted)">
+  Showing 5 of {{ summary.transaction_count }} —
+  <a href="/history" style="color:var(--muted);text-decoration:underline;text-underline-offset:3px">view all</a>
+</p>
+{% endif %}
+
+{% endblock %}

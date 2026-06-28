@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - db_data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/finance.db
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5001:5001"
+    environment:
+      - API_BASE=http://backend:8000
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

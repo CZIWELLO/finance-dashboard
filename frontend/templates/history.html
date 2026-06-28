@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="filter-bar">
+  <div class="filter-buttons">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="income">Income</button>
+    <button class="filter-btn" data-filter="expense">Expense</button>
+  </div>
+  <input
+    id="search"
+    class="search-input"
+    type="text"
+    placeholder="Search description…"
+    autocomplete="off"
+  >
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Description</th>
+      <th>Category</th>
+      <th>Amount</th>
+      <th>Type</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody id="tx-body">
+    <tr class="empty-row"><td colspan="6">Loading…</td></tr>
+  </tbody>
+</table>
+
+<p id="tx-count" style="margin-top:1rem;font-size:12px;color:var(--muted)"></p>
+
+<script>
+  let activeFilter = 'all';
+  let searchQuery  = '';
+  let debounce     = null;
+
+  async function load() {
+    const params = new URLSearchParams();
+    if (activeFilter !== 'all') params.set('type', activeFilter);
+    if (searchQuery)            params.set('search', searchQuery);
+
+    const resp = await fetch('/api/transactions?' + params);
+    const data = await resp.json();
+    render(data);
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function render(rows) {
+    const tbody = document.getElementById('tx-body');
+    const count = document.getElementById('tx-count');
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No transactions found.</td></tr>';
+      count.textContent = '';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(tx => `
+      <tr>
+        <td class="muted">${esc(tx.date)}</td>
+        <td>${esc(tx.description || '—')}</td>
+        <td class="muted">${esc(tx.category)}</td>
+        <td class="amount ${esc(tx.type)}">$${Number(tx.amount).toFixed(2)}</td>
+        <td><span class="tag ${esc(tx.type)}">${esc(tx.type)}</span></td>
+        <td>
+          <form method="post" action="/delete/${tx.id}" onsubmit="return confirm('Delete this transaction?')">
+            <button class="del-btn" title="Delete">×</button>
+          </form>
+        </td>
+      </tr>
+    `).join('');
+
+    count.textContent = rows.length + ' transaction' + (rows.length === 1 ? '' : 's');
+  }
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.filter;
+      load();
+    });
+  });
+
+  document.getElementById('search').addEventListener('input', e => {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      searchQuery = e.target.value.trim();
+      load();
+    }, 300);
+  });
+
+  load();
+</script>
+
+{% endblock %}
